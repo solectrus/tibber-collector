@@ -19,12 +19,14 @@ class Tibber
   def price_info
     response = Client.query(PRICE_INFO_QUERY, context: { config: })
 
-    if response.errors.blank?
-      puts 'OK'
-      response.data.viewer.homes.first.current_subscription.price_info
-    else
+    if response.errors.any?
       puts "Error #{response.errors[:data].join(', ')}"
+      return
     end
+
+    price_info = find_price_info(response.data.viewer.homes)
+    puts price_info ? 'OK' : "Error: #{missing_prices_reason(response)}"
+    price_info
   end
 
   def dump_schema
@@ -81,4 +83,30 @@ class Tibber
       }
     }
   GRAPHQL
+
+  private
+
+  # A home without an active subscription (e.g. contract ended or not yet
+  # started) has no current_subscription or empty price lists, so use the
+  # first home that has prices.
+  def find_price_info(homes)
+    homes.each_with_index do |home, index|
+      price_info = home&.current_subscription&.price_info
+      return price_info if price_info && (price_info.today + price_info.tomorrow).any?
+
+      # Prices are missing because of an API error, so do not fall back to the
+      # prices of a different home.
+      return nil if homes.errors.all[index].any?
+    end
+
+    nil
+  end
+
+  # Errors of nested fields are only included in `errors.all`
+  def missing_prices_reason(response)
+    messages = response.errors.all[:data]
+    return messages.join(', ') if messages.any?
+
+    'No prices available (no active Tibber subscription?)'
+  end
 end
