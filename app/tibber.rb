@@ -24,9 +24,16 @@ class Tibber
       return
     end
 
-    price_info = find_price_info(response.data.viewer.homes)
-    puts price_info ? 'OK' : "Error: #{missing_prices_reason(response)}"
-    price_info
+    homes = response.data.viewer.homes
+    index = find_home_index(homes)
+
+    unless index
+      puts "Error: #{missing_prices_reason(response)}"
+      return
+    end
+
+    puts "OK#{home_details(homes, index)}"
+    homes[index].current_subscription.price_info
   end
 
   def dump_schema
@@ -89,10 +96,9 @@ class Tibber
   # A home without an active subscription (e.g. contract ended or not yet
   # started) has no current_subscription or empty price lists, so use the
   # first home that has prices.
-  def find_price_info(homes)
+  def find_home_index(homes)
     homes.each_with_index do |home, index|
-      price_info = home&.current_subscription&.price_info
-      return price_info if price_info && (price_info.today + price_info.tomorrow).any?
+      return index if prices?(home)
 
       # Prices are missing because of an API error, so do not fall back to the
       # prices of a different home.
@@ -100,6 +106,20 @@ class Tibber
     end
 
     nil
+  end
+
+  def prices?(home)
+    price_info = home&.current_subscription&.price_info
+
+    price_info && (price_info.today + price_info.tomorrow).any?
+  end
+
+  # Make the choice visible in the log if there is more than one home
+  def home_details(homes, index)
+    return if homes.size < 2
+
+    " (using home #{index + 1} of #{homes.size}, " \
+      "homes with prices: #{homes.count { prices?(it) }})"
   end
 
   # Errors of nested fields are only included in `errors.all`

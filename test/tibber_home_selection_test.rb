@@ -32,7 +32,19 @@ class TibberHomeSelectionTest < Minitest::Test
     price_info, out = fetch([EMPTY_HOME, PRICED_HOME])
 
     assert_in_delta 0.25, price_info.today.first.total
-    assert_match(/OK/, out)
+    assert_equal "OK (using home 2 of 2, homes with prices: 1)\n", out
+  end
+
+  def test_logs_number_of_homes_with_prices
+    _, out = fetch([PRICED_HOME, EMPTY_HOME, PRICED_HOME])
+
+    assert_equal "OK (using home 1 of 3, homes with prices: 2)\n", out
+  end
+
+  def test_single_home_is_logged_without_details
+    _, out = fetch([PRICED_HOME])
+
+    assert_equal "OK\n", out
   end
 
   def test_nested_error_is_reported_without_switching_home
