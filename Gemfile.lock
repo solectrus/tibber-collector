@@ -28,7 +28,7 @@ GEM
     csv (3.3.8)
     diff-lcs (2.1.0)
     dotenv (3.2.0)
-    drb (2.3.0)
+    drb (2.3.1)
     fiber-storage (1.0.1)
     graphql (2.6.17)
       base64
